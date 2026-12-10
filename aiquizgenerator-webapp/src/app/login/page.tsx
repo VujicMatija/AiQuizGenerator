@@ -39,7 +39,13 @@ export default function LoginPage() {
       return;
     }
 
-    router.replace("/");
+    const user: { role: string } = await response.json();
+
+if (user.role === "administrator") {
+  router.replace("/admin");
+} else {
+  router.replace("/");
+}
   }
 
   return (
