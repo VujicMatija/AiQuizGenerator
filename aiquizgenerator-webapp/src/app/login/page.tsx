@@ -1,7 +1,47 @@
+"use client";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { FormEvent, useState } from "react";
 import AuthInput from "../../components/auth/AuthInput";
 
 export default function LoginPage() {
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const router = useRouter();
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    
+    
+    
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    const response = await fetch("http://localhost:8000/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        email: formData.get("email"),
+        password: formData.get("password"),
+      }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json();
+      setError(data.detail ?? "Prijava nije uspjela.");
+      return;
+    }
+
+    router.replace("/");
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="w-full max-w-md border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
@@ -12,7 +52,7 @@ export default function LoginPage() {
           <h1 className="text-3xl font-semibold">Prijavi se</h1>
         </header>
 
-        <form className="space-y-5">
+        <form className="space-y-5" onSubmit={handleSubmit}>
           <AuthInput
             id="email"
             label="Email adresa"
@@ -26,8 +66,16 @@ export default function LoginPage() {
             autoComplete="current-password"
           />
 
+          {error && (
+            <p className="text-sm font-medium text-red-700">{error}</p>
+          )}
+
+          {success && (
+            <p className="text-sm font-medium text-green-800">{success}</p>
+          )}
+
           <button
-            type="button"
+            type="submit"
             className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
           >
             Prijavi se
