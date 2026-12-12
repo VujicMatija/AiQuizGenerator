@@ -18,4 +18,5 @@ class Pitanje(Base):
     tekst: Mapped[str] = mapped_column(Text, nullable=False)
     opcije: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     tacan_odgovor: Mapped[str] = mapped_column(Text, nullable=False)
+    objasnjenje: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     redni_broj: Mapped[int] = mapped_column(Integer, nullable=False)

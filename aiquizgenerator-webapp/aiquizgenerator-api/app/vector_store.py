@@ -102,3 +102,23 @@ def delete_material_chunks(material_id: int) -> None:
         raise ValueError("ID materijala mora biti pozitivan.")
 
     _collection.delete(where={"material_id": material_id})
+    
+def get_material_chunks(material_id: int, owner_id: int) -> list[str]:
+    result = _collection.get(
+        where={
+            "$and": [
+                {"material_id": material_id},
+                {"owner_id": owner_id},
+            ]
+        },
+        include=["documents", "metadatas"],
+    )
+
+    documents = result.get("documents") or []
+    metadatas = result.get("metadatas") or []
+
+    pairs = sorted(
+        zip(metadatas, documents),
+        key=lambda pair: int(pair[0].get("chunk_index", 0)),
+    )
+    return [document for _, document in pairs if document]
