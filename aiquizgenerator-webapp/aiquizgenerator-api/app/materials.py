@@ -155,7 +155,10 @@ def upload_material(
                     material.materijal_id,
                 )
 
-        raise
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Obrada materijala nije uspela. Proveri da li je Ollama pokrenuta i pokušaj ponovo.",
+        )
 
     db.refresh(material)
 

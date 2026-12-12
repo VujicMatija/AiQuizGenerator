@@ -10,17 +10,14 @@ OLLAMA_EMBED_URL = "http://localhost:11434/api/embed"
 EMBEDDING_MODEL = "bge-m3"
 CHROMA_PATH = Path(__file__).resolve().parents[1] / "chroma_data"
 COLLECTION_NAME = "material_chunks"
+EMBED_BATCH_SIZE = 32
+EMBED_TIMEOUT_SECONDS = 300
 
 _client = chromadb.PersistentClient(path=str(CHROMA_PATH))
 _collection = _client.get_or_create_collection(name=COLLECTION_NAME)
 
 
-def embed_texts(texts: list[str]) -> list[list[float]]:
-    if not texts:
-        raise ValueError("Lista tekstova za embedding ne može biti prazna.")
-    if any(not text.strip() for text in texts):
-        raise ValueError("Tekst za embedding ne može biti prazan.")
-
+def _embed_batch(texts: list[str]) -> list[list[float]]:
     body = json.dumps({
         "model": EMBEDDING_MODEL,
         "input": texts,
@@ -33,7 +30,7 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
         method="POST",
     )
 
-    with urlopen(request, timeout=60) as response:
+    with urlopen(request, timeout=EMBED_TIMEOUT_SECONDS) as response:
         payload = json.loads(response.read().decode("utf-8"))
 
     if not isinstance(payload, dict):
@@ -51,6 +48,18 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
     return vectors
 
+
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    if not texts:
+        raise ValueError("Lista tekstova za embedding ne može biti prazna.")
+    if any(not text.strip() for text in texts):
+        raise ValueError("Tekst za embedding ne može biti prazan.")
+
+    vectors: list[list[float]] = []
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        vectors.extend(_embed_batch(texts[start:start + EMBED_BATCH_SIZE]))
+
+    return vectors
 
 def embed_text(text: str) -> list[float]:
     return embed_texts([text])[0]

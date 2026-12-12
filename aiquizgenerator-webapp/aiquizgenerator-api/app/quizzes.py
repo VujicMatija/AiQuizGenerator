@@ -2,17 +2,24 @@ import logging
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, get_db
 from app.materials import get_current_teacher
+from app.models.answer import Odgovor
+from app.models.attempt import Pokusaj
 from app.models.material import Materijal
 from app.models.question import Pitanje
 from app.models.quiz import Kviz
 from app.models.user import Korisnik
-from app.quiz_generator import MAX_QUESTIONS, QuestionType, generate_questions
+from app.quiz_generator import (
+    MAX_QUESTIONS,
+    QuestionType,
+    generate_questions,
+    normalize_answer,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -224,3 +231,190 @@ def get_quiz(
             for q in questions
         ],
     )
+    
+
+class QuestionInput(BaseModel):
+    type: QuestionType
+    text: str = Field(min_length=5, max_length=2000)
+    options: list[str] | None = None
+    correct_answer: str = Field(min_length=1, max_length=500)
+    explanation: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def check_by_type(self) -> "QuestionInput":
+        self.text = self.text.strip()
+        self.options, self.correct_answer = normalize_answer(
+            self.type, self.options, self.correct_answer
+        )
+        if self.explanation is not None:
+            self.explanation = self.explanation.strip() or None
+        return self
+
+
+def require_draft(quiz: Kviz) -> None:
+    if quiz.status != "nacrt":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Menjati se može samo kviz koji je u statusu nacrta.",
+        )
+
+
+def get_quiz_question(db: Session, quiz_id: int, question_id: int) -> Pitanje:
+    question = db.scalar(
+        select(Pitanje).where(
+            Pitanje.pitanje_id == question_id,
+            Pitanje.kviz_id == quiz_id,
+        )
+    )
+    if question is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pitanje nije pronađeno.",
+        )
+    return question
+
+
+def to_question_response(question: Pitanje) -> QuestionResponse:
+    return QuestionResponse(
+        question_id=question.pitanje_id,
+        order=question.redni_broj,
+        type=question.tip,
+        text=question.tekst,
+        options=question.opcije,
+        correct_answer=question.tacan_odgovor,
+        explanation=question.objasnjenje,
+    )
+
+
+@router.post(
+    "/{quiz_id}/questions",
+    response_model=QuestionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_question(
+    quiz_id: int,
+    data: QuestionInput,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> QuestionResponse:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    require_draft(quiz)
+
+    last_order = db.scalar(
+        select(func.max(Pitanje.redni_broj)).where(Pitanje.kviz_id == quiz_id)
+    )
+
+    question = Pitanje(
+        kviz_id=quiz_id,
+        tip=data.type,
+        tekst=data.text,
+        opcije=data.options,
+        tacan_odgovor=data.correct_answer,
+        objasnjenje=data.explanation,
+        redni_broj=(last_order or 0) + 1,
+    )
+    db.add(question)
+    db.commit()
+    db.refresh(question)
+
+    return to_question_response(question)
+
+
+@router.put(
+    "/{quiz_id}/questions/{question_id}",
+    response_model=QuestionResponse,
+)
+def update_question(
+    quiz_id: int,
+    question_id: int,
+    data: QuestionInput,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> QuestionResponse:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    require_draft(quiz)
+    question = get_quiz_question(db, quiz_id, question_id)
+
+    question.tip = data.type
+    question.tekst = data.text
+    question.opcije = data.options
+    question.tacan_odgovor = data.correct_answer
+    question.objasnjenje = data.explanation
+    db.commit()
+    db.refresh(question)
+
+    return to_question_response(question)
+
+
+@router.delete("/{quiz_id}/questions/{question_id}")
+def delete_question(
+    quiz_id: int,
+    question_id: int,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> dict[str, bool]:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    require_draft(quiz)
+    question = get_quiz_question(db, quiz_id, question_id)
+
+    db.delete(question)
+    db.flush()
+
+    remaining = db.scalars(
+        select(Pitanje)
+        .where(Pitanje.kviz_id == quiz_id)
+        .order_by(Pitanje.redni_broj)
+    ).all()
+    for order, item in enumerate(remaining, start=1):
+        item.redni_broj = order
+
+    db.commit()
+    return {"deleted": True}
+
+
+@router.patch("/{quiz_id}/publish", response_model=QuizSummary)
+def publish_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> QuizSummary:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    require_draft(quiz)
+
+    question_count = db.scalar(
+        select(func.count(Pitanje.pitanje_id)).where(Pitanje.kviz_id == quiz_id)
+    ) or 0
+    if question_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kviz mora imati bar jedno pitanje da bi bio objavljen.",
+        )
+
+    quiz.status = "objavljen"
+    db.commit()
+    db.refresh(quiz)
+
+    return to_summary(quiz, question_count)
+
+
+@router.delete("/{quiz_id}")
+def delete_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> dict[str, bool]:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+
+    attempt_ids = select(Pokusaj.pokusaj_id).where(Pokusaj.kviz_id == quiz_id)
+
+    try:
+        db.execute(delete(Odgovor).where(Odgovor.pokusaj_id.in_(attempt_ids)))
+        db.execute(delete(Pokusaj).where(Pokusaj.kviz_id == quiz_id))
+        db.execute(delete(Pitanje).where(Pitanje.kviz_id == quiz_id))
+        db.delete(quiz)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {"deleted": True}

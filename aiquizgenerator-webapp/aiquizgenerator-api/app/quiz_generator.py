@@ -38,6 +38,32 @@ TYPE_INSTRUCTIONS = {
 class QuizGenerationError(Exception):
     pass
 
+def normalize_answer(
+    tip: str,
+    opcije: list[str] | None,
+    tacan_odgovor: str,
+) -> tuple[list[str] | None, str]:
+    answer = tacan_odgovor.strip()
+
+    if tip == "visestruki_izbor":
+        options = [option.strip() for option in opcije or []]
+        if len(options) != 4 or len(set(options)) != 4 or not all(options):
+            raise ValueError("Potrebne su tačno 4 različite opcije.")
+        if answer not in options:
+            raise ValueError("Tačan odgovor mora biti jedna od opcija.")
+        return options, answer
+
+    if tip == "tacno_netacno":
+        lowered = answer.lower()
+        if lowered.startswith("ta"):
+            return list(TRUE_FALSE_OPTIONS), "Tačno"
+        if lowered.startswith("ne"):
+            return list(TRUE_FALSE_OPTIONS), "Netačno"
+        raise ValueError("Odgovor mora biti Tačno ili Netačno.")
+
+    if not answer:
+        raise ValueError("Tačan odgovor ne sme biti prazan.")
+    return None, answer
 
 class GeneratedQuestion(BaseModel):
     tip: QuestionType
@@ -48,34 +74,16 @@ class GeneratedQuestion(BaseModel):
 
     @model_validator(mode="after")
     def check_by_type(self) -> "GeneratedQuestion":
-        if self.tip == "visestruki_izbor":
-            options = [option.strip() for option in self.opcije or []]
-            if len(options) != 4 or len(set(options)) != 4:
-                raise ValueError("Potrebne su tačno 4 različite opcije.")
-            if self.tacan_odgovor.strip() not in options:
-                raise ValueError("Tačan odgovor mora biti jedna od opcija.")
-            self.opcije = options
-            self.tacan_odgovor = self.tacan_odgovor.strip()
-
-        elif self.tip == "tacno_netacno":
-            answer = self.tacan_odgovor.strip().lower()
-            if answer.startswith("ta"):
-                self.tacan_odgovor = "Tačno"
-            elif answer.startswith("ne"):
-                self.tacan_odgovor = "Netačno"
-            else:
-                raise ValueError("Odgovor mora biti Tačno ili Netačno.")
-            self.opcije = TRUE_FALSE_OPTIONS
-
-        else:
-            self.opcije = None
-            self.tacan_odgovor = self.tacan_odgovor.strip()
-
+        self.opcije, self.tacan_odgovor = normalize_answer(
+            self.tip, self.opcije, self.tacan_odgovor
+        )
         return self
 
 
 class GeneratedQuiz(BaseModel):
     pitanja: list[GeneratedQuestion]
+
+
 
 
 def select_chunks(chunks: list[str]) -> list[str]:
