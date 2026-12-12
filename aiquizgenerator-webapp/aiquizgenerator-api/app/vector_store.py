@@ -15,13 +15,15 @@ _client = chromadb.PersistentClient(path=str(CHROMA_PATH))
 _collection = _client.get_or_create_collection(name=COLLECTION_NAME)
 
 
-def embed_text(text: str) -> list[float]:
-    if not text.strip():
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    if not texts:
+        raise ValueError("Lista tekstova za embedding ne može biti prazna.")
+    if any(not text.strip() for text in texts):
         raise ValueError("Tekst za embedding ne može biti prazan.")
 
     body = json.dumps({
         "model": EMBEDDING_MODEL,
-        "input": text,
+        "input": texts,
     }).encode("utf-8")
 
     request = Request(
@@ -38,14 +40,39 @@ def embed_text(text: str) -> list[float]:
         raise RuntimeError("Ollama je vratila neočekivan odgovor.")
 
     embeddings = payload.get("embeddings")
-    if not isinstance(embeddings, list) or len(embeddings) != 1:
-        raise RuntimeError("Ollama nije vratila očekivani embedding.")
+    if not isinstance(embeddings, list) or len(embeddings) != len(texts):
+        raise RuntimeError("Ollama nije vratila očekivani broj embedding-a.")
 
-    vector = embeddings[0]
-    if not isinstance(vector, list) or not vector:
-        raise RuntimeError("Embedding vektor je prazan ili neispravan.")
+    vectors: list[list[float]] = []
+    for vector in embeddings:
+        if not isinstance(vector, list) or not vector:
+            raise RuntimeError("Embedding vektor je prazan ili neispravan.")
+        vectors.append([float(value) for value in vector])
 
-    return [float(value) for value in vector]
+    return vectors
+
+
+def embed_text(text: str) -> list[float]:
+    return embed_texts([text])[0]
+
+
+def add_chunks(
+    chunk_ids: list[str],
+    texts: list[str],
+    metadatas: list[dict[str, str | int | float | bool]],
+) -> None:
+    if not chunk_ids or len(chunk_ids) != len(texts) or len(texts) != len(metadatas):
+        raise ValueError("ID-jevi, tekstovi i metadata moraju imati isti broj stavki.")
+    if len(set(chunk_ids)) != len(chunk_ids):
+        raise ValueError("ID-jevi tekstualnih delova moraju biti jedinstveni.")
+
+    embeddings = embed_texts(texts)
+    _collection.upsert(
+        ids=chunk_ids,
+        documents=texts,
+        embeddings=embeddings,
+        metadatas=metadatas,
+    )
 
 
 def add_chunk(
@@ -53,14 +80,7 @@ def add_chunk(
     text: str,
     metadata: dict[str, str | int | float | bool],
 ) -> None:
-    _collection.upsert(
-        ids=[chunk_id],
-        documents=[text],
-        embeddings=[embed_text(text)],
-        metadatas=[metadata],
-    )
-
-
+    add_chunks([chunk_id], [text], [metadata])
 def search_chunks(query: str, limit: int = 3) -> dict[str, Any]:
     if limit < 1:
         raise ValueError("Broj rezultata mora biti veći od nule.")
@@ -76,3 +96,9 @@ def delete_chunks(chunk_ids: list[str]) -> None:
         raise ValueError("Mora biti naveden bar jedan ID za brisanje.")
 
     _collection.delete(ids=chunk_ids)
+    
+def delete_material_chunks(material_id: int) -> None:
+    if material_id < 1:
+        raise ValueError("ID materijala mora biti pozitivan.")
+
+    _collection.delete(where={"material_id": material_id})
