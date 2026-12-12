@@ -46,7 +46,7 @@ if (user.role === "administrator") {
 } else if (user.role === "nastavnik") {
   router.replace("/materials");
 } else {
-  router.replace("/");
+  router.replace("/student");
 }
   }
 

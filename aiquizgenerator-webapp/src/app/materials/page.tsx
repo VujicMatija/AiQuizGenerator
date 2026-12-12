@@ -211,6 +211,10 @@ export default function MaterialsPage() {
           Nazad na početnu
         </Link>
 
+         <Link href="/quizzes" className="mb-6 ml-4 inline-block text-sm underline">
+          Moji kvizovi
+        </Link>
+
         {error && (
           <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
             {error}
