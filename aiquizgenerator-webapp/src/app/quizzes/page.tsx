@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-const API_URL = "http://localhost:8000";
+import { API_URL, readError } from "../../lib/api";
+import RetryQuizForm from "../../components/quiz/RetryQuizForm";
+import AppHeader from "../../components/AppHeader";
 
 type User = {
   name: string;
@@ -41,10 +43,10 @@ const STATUS_LABELS: Record<Quiz["status"], string> = {
 };
 
 const STATUS_STYLES: Record<Quiz["status"], string> = {
-  u_izradi: "border-amber-700 text-amber-800",
-  nacrt: "border-[#242424] text-[#242424]",
-  objavljen: "border-green-700 text-green-800",
-  neuspelo: "border-red-700 text-red-800",
+  u_izradi: "bg-amber-100 text-amber-900",
+  nacrt: "bg-[#f4f3ef] text-neutral-700",
+  objavljen: "bg-green-100 text-green-900",
+  neuspelo: "bg-red-100 text-red-900",
 };
 
 export default function QuizzesPage() {
@@ -59,6 +61,8 @@ export default function QuizzesPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [retryingId, setRetryingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const refreshQuizzes = useCallback(async () => {
     const response = await fetch(`${API_URL}/quizzes`, {
@@ -180,6 +184,32 @@ export default function QuizzesPage() {
     }
   }
 
+  async function deleteFailedQuiz(quiz: Quiz) {
+    if (!window.confirm(`Obrisati kviz „${quiz.name}”?`)) {
+      return;
+    }
+    setError("");
+    setSuccess("");
+    setDeletingId(quiz.quiz_id);
+    try {
+      const response = await fetch(`${API_URL}/quizzes/${quiz.quiz_id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error(await readError(response, "Brisanje nije uspelo."));
+      }
+      setQuizzes((current) =>
+        current.filter((item) => item.quiz_id !== quiz.quiz_id),
+      );
+      setSuccess("Kviz je obrisan.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Brisanje nije uspelo.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   const materialName = (id: number) =>
     materials.find((material) => material.material_id === id)?.name ??
     "obrisan materijal";
@@ -187,19 +217,14 @@ export default function QuizzesPage() {
   return (
     <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <header className="mb-8">
-          <p className="mb-2 text-sm uppercase tracking-[0.12em] text-neutral-600">
-            AI Quiz Generator
-          </p>
+        <AppHeader active="quizzes" />
+
+        <div className="mb-6">
           <h1 className="text-3xl font-semibold">Moji kvizovi</h1>
           {teacherName && (
             <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
           )}
-        </header>
-
-        <Link href="/materials" className="mb-6 inline-block text-sm underline">
-          Nazad na materijale
-        </Link>
+        </div>
 
         {error && (
           <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
@@ -311,40 +336,89 @@ export default function QuizzesPage() {
                   {quizzes.map((quiz) => (
                     <li
                       key={quiz.quiz_id}
-                      className="flex flex-col justify-between gap-4 border border-[#b8a28d] bg-[#eadfd2] p-4 sm:flex-row sm:items-center"
+                      className="border border-[#b8a28d] bg-[#eadfd2] p-4"
                     >
-                      <div>
-                        <p className="font-semibold">{quiz.name}</p>
-                        <p className="text-sm">
-                          Materijal: {materialName(quiz.material_id)}
-                        </p>
-                        <p className="text-sm">
-                          Pitanja: {quiz.question_count} · Napravljen:{" "}
-                          {new Date(quiz.created_at).toLocaleString("sr-RS")}
-                        </p>
-                        {quiz.status === "neuspelo" && (
-                          <p className="mt-1 text-sm text-red-800">
-                            Model nije uspeo da napravi pitanja. Pokušaj ponovo.
+                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                        <div>
+                          <p className="font-semibold">{quiz.name}</p>
+                          <p className="text-sm">
+                            Materijal: {materialName(quiz.material_id)}
                           </p>
-                        )}
+                          <p className="text-sm">
+                            Pitanja: {quiz.question_count} · Napravljen:{" "}
+                            {new Date(quiz.created_at).toLocaleString("sr-RS")}
+                          </p>
+                          {quiz.status === "neuspelo" && (
+                            <p className="mt-1 text-sm text-red-800">
+                              Model nije uspeo da napravi pitanja. Pokušaj
+                              ponovo ili obriši kviz.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span
+                            className={`cursor-default select-none px-3 py-1 text-xs font-semibold uppercase tracking-wide ${STATUS_STYLES[quiz.status]}`}
+                          >
+                            {STATUS_LABELS[quiz.status]}
+                          </span>
+
+                          {(quiz.status === "nacrt" ||
+                            quiz.status === "objavljen") && (
+                            <Link
+                              href={`/quizzes/${quiz.quiz_id}`}
+                              className="border border-[#242424] px-4 py-1 text-sm hover:bg-[#d6bfa6]"
+                            >
+                              Pregledaj
+                            </Link>
+                          )}
+
+                          {quiz.status === "neuspelo" &&
+                            retryingId !== quiz.quiz_id && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setError("");
+                                    setSuccess("");
+                                    setRetryingId(quiz.quiz_id);
+                                  }}
+                                  className="border border-[#242424] bg-[#242424] px-4 py-1 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
+                                >
+                                  Pokušaj ponovo
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteFailedQuiz(quiz)}
+                                  disabled={deletingId === quiz.quiz_id}
+                                  className="border border-red-800 px-4 py-1 text-sm text-red-800 hover:bg-red-800 hover:text-white disabled:opacity-60"
+                                >
+                                  {deletingId === quiz.quiz_id
+                                    ? "Brisanje..."
+                                    : "Obriši"}
+                                </button>
+                              </>
+                            )}
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`border px-3 py-1 text-sm ${STATUS_STYLES[quiz.status]}`}
-                        >
-                          {STATUS_LABELS[quiz.status]}
-                        </span>
-                        {(quiz.status === "nacrt" ||
-                          quiz.status === "objavljen") && (
-                          <Link
-                            href={`/quizzes/${quiz.quiz_id}`}
-                            className="border border-[#242424] px-4 py-1 text-sm hover:bg-[#d6bfa6]"
-                          >
-                            Pregledaj
-                          </Link>
-                        )}
-                      </div>
+                      {retryingId === quiz.quiz_id && (
+                        <RetryQuizForm<Quiz>
+                          quizId={quiz.quiz_id}
+                          onRetried={(updated) => {
+                            setQuizzes((current) =>
+                              current.map((item) =>
+                                item.quiz_id === updated.quiz_id ? updated : item,
+                              ),
+                            );
+                            setRetryingId(null);
+                            setSuccess(
+                              "Ponovno pravljenje je pokrenuto. Kviz će se pojaviti kao nacrt kad bude spreman.",
+                            );
+                          }}
+                          onCancel={() => setRetryingId(null)}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

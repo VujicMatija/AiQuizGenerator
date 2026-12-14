@@ -189,24 +189,10 @@ def list_materials(
         )
         for material in materials
     ]
-    
-@router.delete("/{material_id}")
-def delete_material(
-    material_id: int,
-    db: Session = Depends(get_db),
-    teacher: Korisnik = Depends(get_current_teacher),
-) -> dict[str, bool]:
-    material = db.scalar(
-        select(Materijal).where(
-            Materijal.materijal_id == material_id,
-            Materijal.korisnik_id == teacher.korisnik_id,
-        )
-    )
-    if material is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Materijal nije pronađen.",
-        )
+
+
+def delete_material_record(db: Session, material: Materijal) -> None:
+    material_id = material.materijal_id
 
     linked_quiz_id = db.scalar(
         select(Kviz.kviz_id)
@@ -234,4 +220,25 @@ def delete_material(
             material_id,
         )
 
+
+@router.delete("/{material_id}")
+def delete_material(
+    material_id: int,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> dict[str, bool]:
+    material = db.scalar(
+        select(Materijal).where(
+            Materijal.materijal_id == material_id,
+            Materijal.korisnik_id == teacher.korisnik_id,
+        )
+    )
+    if material is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Materijal nije pronađen.",
+        )
+
+    delete_material_record(db, material)
     return {"deleted": True}
+

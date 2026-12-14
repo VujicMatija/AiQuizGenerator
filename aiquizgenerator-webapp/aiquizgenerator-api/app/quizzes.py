@@ -181,6 +181,53 @@ def create_quiz(
     return to_summary(quiz, 0)
 
 
+class RetryQuizRequest(BaseModel):
+    question_count: int = Field(ge=1, le=MAX_QUESTIONS)
+    question_types: list[QuestionType] = Field(min_length=1, max_length=3)
+
+
+@router.post(
+    "/{quiz_id}/retry",
+    response_model=QuizSummary,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def retry_quiz(
+    quiz_id: int,
+    request: RetryQuizRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> QuizSummary:
+    if len(set(request.question_types)) != len(request.question_types):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Tipovi pitanja ne smeju da se ponavljaju.",
+        )
+
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    if quiz.status != "neuspelo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ponovo se može pokrenuti samo kviz čije pravljenje nije uspelo.",
+        )
+
+    db.execute(delete(Pitanje).where(Pitanje.kviz_id == quiz.kviz_id))
+    quiz.status = "u_izradi"
+    db.commit()
+    db.refresh(quiz)
+
+    background_tasks.add_task(
+        build_quiz,
+        quiz.kviz_id,
+        quiz.materijal_id,
+        teacher.korisnik_id,
+        request.question_count,
+        list(request.question_types),
+    )
+
+    return to_summary(quiz, 0)
+
+
 @router.get("", response_model=list[QuizSummary])
 def list_quizzes(
     db: Session = Depends(get_db),
@@ -372,6 +419,31 @@ def delete_question(
     return {"deleted": True}
 
 
+def delete_quiz_cascade(db: Session, quiz: Kviz) -> None:
+    attempt_ids = select(Pokusaj.pokusaj_id).where(Pokusaj.kviz_id == quiz.kviz_id)
+
+    try:
+        db.execute(delete(Odgovor).where(Odgovor.pokusaj_id.in_(attempt_ids)))
+        db.execute(delete(Pokusaj).where(Pokusaj.kviz_id == quiz.kviz_id))
+        db.execute(delete(Pitanje).where(Pitanje.kviz_id == quiz.kviz_id))
+        db.delete(quiz)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.delete("/{quiz_id}")
+def delete_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    teacher: Korisnik = Depends(get_current_teacher),
+) -> dict[str, bool]:
+    quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
+    delete_quiz_cascade(db, quiz)
+    return {"deleted": True}
+
+
 @router.patch("/{quiz_id}/publish", response_model=QuizSummary)
 def publish_quiz(
     quiz_id: int,
@@ -397,24 +469,82 @@ def publish_quiz(
     return to_summary(quiz, question_count)
 
 
-@router.delete("/{quiz_id}")
-def delete_quiz(
+class QuestionStat(BaseModel):
+    question_id: int
+    order: int
+    text: str
+    correct_count: int
+    wrong_count: int
+    error_rate: float
+
+
+class QuizStats(BaseModel):
+    quiz_id: int
+    attempt_count: int
+    student_count: int
+    max_points: int
+    average_points: float
+    average_percent: float
+    questions: list[QuestionStat]
+
+
+@router.get("/{quiz_id}/stats", response_model=QuizStats)
+def get_quiz_stats(
     quiz_id: int,
     db: Session = Depends(get_db),
     teacher: Korisnik = Depends(get_current_teacher),
-) -> dict[str, bool]:
+) -> QuizStats:
     quiz = get_teacher_quiz(db, quiz_id, teacher.korisnik_id)
 
-    attempt_ids = select(Pokusaj.pokusaj_id).where(Pokusaj.kviz_id == quiz_id)
+    questions = db.scalars(
+        select(Pitanje)
+        .where(Pitanje.kviz_id == quiz.kviz_id)
+        .order_by(Pitanje.redni_broj)
+    ).all()
 
-    try:
-        db.execute(delete(Odgovor).where(Odgovor.pokusaj_id.in_(attempt_ids)))
-        db.execute(delete(Pokusaj).where(Pokusaj.kviz_id == quiz_id))
-        db.execute(delete(Pitanje).where(Pitanje.kviz_id == quiz_id))
-        db.delete(quiz)
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    attempt_count, student_count, average = db.execute(
+        select(
+            func.count(Pokusaj.pokusaj_id),
+            func.count(func.distinct(Pokusaj.korisnik_id)),
+            func.avg(Pokusaj.poeni),
+        ).where(Pokusaj.kviz_id == quiz.kviz_id)
+    ).one()
 
-    return {"deleted": True}
+    correct_by_question: dict[int, int] = dict(
+        db.execute(
+            select(Odgovor.pitanje_id, func.count(Odgovor.odgovor_id))
+            .join(Pokusaj, Pokusaj.pokusaj_id == Odgovor.pokusaj_id)
+            .where(Pokusaj.kviz_id == quiz.kviz_id, Odgovor.tacan.is_(True))
+            .group_by(Odgovor.pitanje_id)
+        ).all()
+    )
+
+    max_points = len(questions)
+    average_points = round(float(average or 0), 2)
+
+    question_stats = []
+    for question in questions:
+        correct = correct_by_question.get(question.pitanje_id, 0)
+        wrong = attempt_count - correct
+        question_stats.append(
+            QuestionStat(
+                question_id=question.pitanje_id,
+                order=question.redni_broj,
+                text=question.tekst,
+                correct_count=correct,
+                wrong_count=wrong,
+                error_rate=round(wrong / attempt_count * 100, 1) if attempt_count else 0.0,
+            )
+        )
+
+    question_stats.sort(key=lambda stat: (-stat.error_rate, stat.order))
+
+    return QuizStats(
+        quiz_id=quiz.kviz_id,
+        attempt_count=attempt_count,
+        student_count=student_count,
+        max_points=max_points,
+        average_points=average_points,
+        average_percent=round(average_points / max_points * 100, 1) if max_points else 0.0,
+        questions=question_stats,
+    )

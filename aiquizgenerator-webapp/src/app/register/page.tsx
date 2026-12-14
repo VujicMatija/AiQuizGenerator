@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import AuthInput from "../../components/auth/AuthInput";
+import { API_URL, readError } from "../../lib/api";
 
 export default function RegisterPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -15,29 +17,38 @@ export default function RegisterPage() {
 
     const form = event.currentTarget;
     const formData = new FormData(form);
+    const role = formData.get("role");
 
-    const response = await fetch("http://localhost:8000/auth/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({
-        name: formData.get("name"),
-        email: formData.get("email"),
-        password: formData.get("password"),
-        role: formData.get("role"),
-      }),
-    });
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+          role,
+        }),
+      });
 
-    if (!response.ok) {
-      const data = await response.json();
-      setError(data.detail ?? "Registracija nije uspjela.");
-      return;
+      if (!response.ok) {
+        setError(await readError(response, "Registracija nije uspela."));
+        return;
+      }
+
+      setSuccess(
+        role === "nastavnik"
+          ? "Nalog je uspešno napravljen. Nastavnički nalog čeka odobrenje administratora."
+          : "Nalog je uspešno napravljen. Sada se možeš prijaviti.",
+      );
+      form.reset();
+    } catch {
+      setError("Server nije dostupan. Pokušaj ponovo za koji trenutak.");
+    } finally {
+      setSubmitting(false);
     }
-
-    setSuccess("Nalog je uspješno kreiran.");
-    form.reset();
   }
 
   return (
@@ -99,9 +110,10 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
+            disabled={submitting}
+            className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
           >
-            Napravi nalog
+            {submitting ? "Pravljenje naloga..." : "Napravi nalog"}
           </button>
         </form>
 

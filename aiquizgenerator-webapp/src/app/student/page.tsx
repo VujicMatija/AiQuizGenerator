@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { API_URL, readError } from "../../lib/api";
+import AppHeader from "../../components/AppHeader";
 
 type PublishedQuiz = {
   quiz_id: number;
@@ -66,32 +67,12 @@ export default function StudentHomePage() {
     void loadPage();
   }, [router]);
 
-  async function logout() {
-    await fetch(`${API_URL}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
-    router.replace("/login");
-  }
-
   return (
     <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="mb-2 text-sm uppercase tracking-[0.12em] text-neutral-600">
-              AI Quiz Generator
-            </p>
-            <h1 className="text-3xl font-semibold">Kvizovi</h1>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="border border-[#242424] px-4 py-2 text-sm hover:bg-[#eadfd2]"
-          >
-            Odjavi se
-          </button>
-        </header>
+        <AppHeader active="student" />
+
+        <h1 className="mb-6 text-3xl font-semibold">Kvizovi</h1>
 
         {loading && <p>Učitavanje...</p>}
 

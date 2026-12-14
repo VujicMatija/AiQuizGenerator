@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-
-const API_URL = "http://localhost:8000";
+import AppHeader from "../../components/AppHeader";
+import { API_URL } from "../../lib/api";
 
 type User = {
   name: string;
@@ -163,57 +162,17 @@ export default function MaterialsPage() {
     }
   }
 
-  async function logout() {
-    try {
-      const response = await fetch(`${API_URL}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        throw new Error("Odjava nije uspela.");
-      }
-
-      router.replace("/login");
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Greška pri odjavi.",
-      );
-    }
-  }
-
   return (
     <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="mb-2 text-sm uppercase tracking-[0.12em] text-neutral-600">
-              AI Quiz Generator
-            </p>
-            <h1 className="text-3xl font-semibold">Moji materijali</h1>
-            {teacherName && (
-              <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
-            )}
-          </div>
+        <AppHeader active="materials" />
 
+        <div className="mb-6">
+          <h1 className="text-3xl font-semibold">Moji materijali</h1>
           {teacherName && (
-            <button
-              type="button"
-              onClick={logout}
-              className="border border-[#242424] px-4 py-2 text-sm hover:bg-[#eadfd2]"
-            >
-              Odjavi se
-            </button>
+            <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
           )}
-        </header>
-
-        <Link href="/" className="mb-6 inline-block text-sm underline">
-          Nazad na početnu
-        </Link>
-
-         <Link href="/quizzes" className="mb-6 ml-4 inline-block text-sm underline">
-          Moji kvizovi
-        </Link>
+        </div>
 
         {error && (
           <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">

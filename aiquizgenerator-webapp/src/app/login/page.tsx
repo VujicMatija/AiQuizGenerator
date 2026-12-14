@@ -3,51 +3,53 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import AuthInput from "../../components/auth/AuthInput";
+import { API_URL, readError } from "../../lib/api";
 
 export default function LoginPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const router = useRouter();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    
-    
-    
     event.preventDefault();
     setError("");
     setSuccess("");
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
 
-    const response = await fetch("http://localhost:8000/auth/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({
-        email: formData.get("email"),
-        password: formData.get("password"),
-      }),
-    });
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
 
-    if (!response.ok) {
-      const data = await response.json();
-      setError(data.detail ?? "Prijava nije uspjela.");
-      return;
+      if (!response.ok) {
+        setError(await readError(response, "Prijava nije uspela."));
+        return;
+      }
+
+      const user: { role: string } = await response.json();
+
+      if (user.role === "administrator") {
+        router.replace("/admin");
+      } else if (user.role === "nastavnik") {
+        router.replace("/");
+      } else {
+        router.replace("/student");
+      }
+    } catch {
+      setError("Server nije dostupan. Pokušaj ponovo za koji trenutak.");
+    } finally {
+      setSubmitting(false);
     }
-
-   const user: { role: string } = await response.json();
-
-if (user.role === "administrator") {
-  router.replace("/admin");
-} else if (user.role === "nastavnik") {
-  router.replace("/materials");
-} else {
-  router.replace("/student");
-}
   }
 
   return (
@@ -84,9 +86,10 @@ if (user.role === "administrator") {
 
           <button
             type="submit"
-            className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
+            disabled={submitting}
+            className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
           >
-            Prijavi se
+            {submitting ? "Prijavljivanje..." : "Prijavi se"}
           </button>
         </form>
 

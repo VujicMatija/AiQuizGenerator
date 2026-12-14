@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import QuestionEditor, {
@@ -11,6 +10,9 @@ import type {
   QuestionType,
 } from "../../../components/quiz/QuestionEditor";
 import { API_URL, readError } from "../../../lib/api";
+import AppHeader from "../../../components/AppHeader";
+import QuizStats from "../../../components/quiz/QuizStats";
+
 
 type Question = {
   question_id: number;
@@ -205,9 +207,11 @@ export default function QuizDetail() {
   return (
     <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <Link href="/quizzes" className="mb-6 inline-block text-sm underline">
-          Nazad na kvizove
-        </Link>
+        <AppHeader
+          active="quizzes"
+          backHref="/quizzes"
+          backLabel="Nazad na kvizove"
+        />
 
         {loading && <p>Učitavanje kviza...</p>}
 
@@ -260,6 +264,9 @@ export default function QuizDetail() {
                 Kviz nije u statusu nacrta, pa se pitanja ne mogu menjati.
               </p>
             )}
+
+            
+            {quiz.status === "objavljen" && <QuizStats quizId={quizId} />}
 
             <ol className="space-y-4">
               {quiz.questions.map((question) => (

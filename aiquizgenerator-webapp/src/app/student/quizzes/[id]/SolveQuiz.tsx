@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import AppHeader from "../../../../components/AppHeader";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -123,9 +123,11 @@ export default function SolveQuiz() {
   return (
     <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
       <section className="mx-auto w-full max-w-3xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <Link href="/student" className="mb-6 inline-block text-sm underline">
-          Nazad na kvizove
-        </Link>
+        <AppHeader
+          active="student"
+          backHref="/student"
+          backLabel="Nazad na kvizove"
+        />
 
         {loading && <p>Učitavanje kviza...</p>}
 
