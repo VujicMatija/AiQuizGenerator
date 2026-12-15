@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { API_URL, readError } from "../../lib/api";
 import { TYPE_LABELS } from "./QuestionEditor";
+import Button from "@/components/ui/Button";
 
 type RetryQuizFormProps<T> = {
   quizId: number;
@@ -97,20 +98,18 @@ export default function RetryQuizForm<T>({
       {error && <p className="text-red-800">{error}</p>}
 
       <div className="flex gap-3">
-        <button
+        <Button
           type="submit"
           disabled={sending || types.length === 0}
-          className="border border-[#242424] bg-[#242424] px-4 py-2 text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
         >
           {sending ? "Pokretanje..." : "Pokreni ponovo"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={onCancel}
-          className="border border-[#242424] px-4 py-2 hover:bg-[#eadfd2]"
         >
           Otkaži
-        </button>
+        </Button>
       </div>
     </form>
   );

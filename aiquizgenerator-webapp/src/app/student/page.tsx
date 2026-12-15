@@ -1,10 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { API_URL, readError } from "../../lib/api";
 import AppHeader from "../../components/AppHeader";
+import Alert from "@/components/ui/Alert";
+import Card from "@/components/ui/Card";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
+import LinkButton from "@/components/ui/LinkButton";
 
 type PublishedQuiz = {
   quiz_id: number;
@@ -68,94 +72,88 @@ export default function StudentHomePage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <AppHeader active="student" />
+    <PageLayout>
+      <AppHeader active="student" />
 
-        <h1 className="mb-6 text-3xl font-semibold">Kvizovi</h1>
+      <h1 className="mb-6 text-3xl font-semibold">Kvizovi</h1>
 
-        {loading && <p>Učitavanje...</p>}
+      {loading && <Loading />}
 
-        {error && (
-          <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
-            {error}
-          </p>
-        )}
+      {error && (
+        <Alert type="error">
+          {error}
+        </Alert>
+      )}
 
-        {!loading && !error && (
-          <>
-            <section className="mb-10">
-              <h2 className="mb-4 text-xl font-semibold">Dostupni kvizovi</h2>
+      {!loading && !error && (
+        <>
+          <section className="mb-10">
+            <h2 className="mb-4 text-xl font-semibold">Dostupni kvizovi</h2>
 
-              {quizzes.length === 0 ? (
-                <p>Trenutno nema objavljenih kvizova.</p>
-              ) : (
-                <ul className="space-y-4">
-                  {quizzes.map((quiz) => (
-                    <li
-                      key={quiz.quiz_id}
-                      className="flex flex-col justify-between gap-4 border border-[#b8a28d] bg-[#eadfd2] p-4 sm:flex-row sm:items-center"
-                    >
-                      <div>
-                        <p className="font-semibold">{quiz.name}</p>
-                        <p className="text-sm">
-                          Nastavnik: {quiz.teacher_name} · Pitanja:{" "}
-                          {quiz.question_count}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/student/quizzes/${quiz.quiz_id}`}
-                        className="border border-[#242424] bg-[#242424] px-4 py-2 text-center text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
+            {quizzes.length === 0 ? (
+              <p>Trenutno nema objavljenih kvizova.</p>
+            ) : (
+              <ul className="space-y-4">
+                {quizzes.map((quiz) => (
+                  <Card
+                    key={quiz.quiz_id} row className="sm:gap-4"
+                  >
+                    <div>
+                      <p className="font-semibold">{quiz.name}</p>
+                      <p className="text-sm">
+                        Nastavnik: {quiz.teacher_name} · Pitanja:{" "}
+                        {quiz.question_count}
+                      </p>
+                    </div>
+                    <LinkButton href={`/student/quizzes/${quiz.quiz_id}`}>
+                      Reši kviz
+                    </LinkButton>
+                  </Card>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-xl font-semibold">Moji pokušaji</h2>
+
+            {attempts.length === 0 ? (
+              <p>Još nisi rešavao/la nijedan kviz.</p>
+            ) : (
+              <ul className="space-y-3">
+                {attempts.map((attempt) => (
+                  <Card
+                    key={attempt.attempt_id} row
+                  >
+                    <div>
+                      <p className="font-semibold">{attempt.quiz_name}</p>
+                      <p className="text-sm">
+                        {new Date(attempt.submitted_at).toLocaleString("sr-RS")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm font-semibold">
+                        {attempt.points} / {attempt.max_points}
+                        {attempt.max_points > 0 &&
+                          ` (${Math.round(
+                            (attempt.points / attempt.max_points) * 100,
+                          )}%)`}
+                      </span>
+                      <LinkButton
+                        href={`/student/attempts/${attempt.attempt_id}`}
+                        variant="secondary"
+                        size="sm"
                       >
-                        Reši kviz
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section>
-              <h2 className="mb-4 text-xl font-semibold">Moji pokušaji</h2>
-
-              {attempts.length === 0 ? (
-                <p>Još nisi rešavao/la nijedan kviz.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {attempts.map((attempt) => (
-                    <li
-                      key={attempt.attempt_id}
-                      className="flex flex-col justify-between gap-3 border border-[#b8a28d] bg-[#eadfd2] p-4 sm:flex-row sm:items-center"
-                    >
-                      <div>
-                        <p className="font-semibold">{attempt.quiz_name}</p>
-                        <p className="text-sm">
-                          {new Date(attempt.submitted_at).toLocaleString("sr-RS")}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className="text-sm font-semibold">
-                          {attempt.points} / {attempt.max_points}
-                          {attempt.max_points > 0 &&
-                            ` (${Math.round(
-                              (attempt.points / attempt.max_points) * 100,
-                            )}%)`}
-                        </span>
-                        <Link
-                          href={`/student/attempts/${attempt.attempt_id}`}
-                          className="border border-[#242424] px-4 py-1 text-sm hover:bg-[#d6bfa6]"
-                        >
-                          Detalji
-                        </Link>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+                        Detalji
+                      </LinkButton>
+                    </div>
+                  </Card>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+    </PageLayout>
   );
 }

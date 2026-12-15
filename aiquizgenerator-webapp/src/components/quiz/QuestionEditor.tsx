@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
+import Button from "@/components/ui/Button";
+import FormField, { FIELD_CLASS } from "@/components/ui/FormField";
 
 export type QuestionType = "visestruki_izbor" | "tacno_netacno" | "kratak_odgovor";
 
@@ -25,9 +27,6 @@ type QuestionEditorProps = {
   onSave: (data: QuestionInput) => Promise<void>;
   onCancel: () => void;
 };
-
-const inputClass =
-  "mt-1 block w-full border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2 text-sm";
 
 export default function QuestionEditor({
   initial,
@@ -105,12 +104,11 @@ export default function QuestionEditor({
       onSubmit={handleSubmit}
       className="space-y-4 border border-[#242424] bg-[#f4f3ef] p-4"
     >
-      <label className="block text-sm font-medium">
-        Tip pitanja
+      <FormField label="Tip pitanja">
         <select
           value={type}
           onChange={(event) => setType(event.target.value as QuestionType)}
-          className={inputClass}
+          className={FIELD_CLASS}
         >
           {Object.entries(TYPE_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
@@ -118,19 +116,18 @@ export default function QuestionEditor({
             </option>
           ))}
         </select>
-      </label>
+      </FormField>
 
-      <label className="block text-sm font-medium">
-        {type === "tacno_netacno" ? "Tvrdnja" : "Tekst pitanja"}
+      <FormField label={type === "tacno_netacno" ? "Tvrdnja" : "Tekst pitanja"}>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
           required
           minLength={5}
           rows={2}
-          className={inputClass}
+          className={FIELD_CLASS}
         />
-      </label>
+      </FormField>
 
       {type === "visestruki_izbor" && (
         <fieldset className="space-y-2 text-sm">
@@ -177,45 +174,41 @@ export default function QuestionEditor({
       )}
 
       {type === "kratak_odgovor" && (
-        <label className="block text-sm font-medium">
-          Tačan odgovor
+        <FormField label="Tačan odgovor">
           <input
             type="text"
             value={shortAnswer}
             onChange={(event) => setShortAnswer(event.target.value)}
             required
-            className={inputClass}
+            className={FIELD_CLASS}
           />
-        </label>
+        </FormField>
       )}
 
-      <label className="block text-sm font-medium">
-        Objašnjenje (opciono)
+      <FormField label="Objašnjenje (opciono)">
         <textarea
           value={explanation}
           onChange={(event) => setExplanation(event.target.value)}
           rows={2}
-          className={inputClass}
+          className={FIELD_CLASS}
         />
-      </label>
+      </FormField>
 
       {error && <p className="text-sm text-red-800">{error}</p>}
 
       <div className="flex gap-3">
-        <button
+        <Button
           type="submit"
           disabled={saving}
-          className="border border-[#242424] bg-[#242424] px-4 py-2 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
         >
           {saving ? "Čuvanje..." : submitLabel}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={onCancel}
-          className="border border-[#242424] px-4 py-2 text-sm hover:bg-[#eadfd2]"
         >
           Otkaži
-        </button>
+        </Button>
       </div>
     </form>
   );

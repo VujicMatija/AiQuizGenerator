@@ -8,6 +8,15 @@ import type { FormEvent } from "react";
 import { API_URL, readError } from "../../lib/api";
 import RetryQuizForm from "../../components/quiz/RetryQuizForm";
 import AppHeader from "../../components/AppHeader";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Card from "@/components/ui/Card";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import LinkButton from "@/components/ui/LinkButton";
+import FormField, { FIELD_CLASS } from "@/components/ui/FormField";
 
 type User = {
   name: string;
@@ -35,22 +44,9 @@ const TYPE_LABELS: Record<string, string> = {
   kratak_odgovor: "Kratak odgovor",
 };
 
-const STATUS_LABELS: Record<Quiz["status"], string> = {
-  u_izradi: "U izradi...",
-  nacrt: "Nacrt",
-  objavljen: "Objavljen",
-  neuspelo: "Neuspelo",
-};
-
-const STATUS_STYLES: Record<Quiz["status"], string> = {
-  u_izradi: "bg-amber-100 text-amber-900",
-  nacrt: "bg-[#f4f3ef] text-neutral-700",
-  objavljen: "bg-green-100 text-green-900",
-  neuspelo: "bg-red-100 text-red-900",
-};
-
 export default function QuizzesPage() {
   const router = useRouter();
+  const { askConfirm, dialog } = useConfirm();
   const [teacherName, setTeacherName] = useState("");
   const [materials, setMaterials] = useState<Material[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -185,7 +181,11 @@ export default function QuizzesPage() {
   }
 
   async function deleteFailedQuiz(quiz: Quiz) {
-    if (!window.confirm(`Obrisati kviz „${quiz.name}”?`)) {
+    if (
+      !(await askConfirm(`Obrisati kviz „${quiz.name}”?`, {
+        confirmLabel: "Obriši",
+      }))
+    ) {
       return;
     }
     setError("");
@@ -215,218 +215,204 @@ export default function QuizzesPage() {
     "obrisan materijal";
 
   return (
-    <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <AppHeader active="quizzes" />
+    <PageLayout>
+      <AppHeader active="quizzes" />
 
-        <div className="mb-6">
-          <h1 className="text-3xl font-semibold">Moji kvizovi</h1>
-          {teacherName && (
-            <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
-          )}
-        </div>
-
-        {error && (
-          <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
-            {error}
-          </p>
+      <div className="mb-6">
+        <h1 className="text-3xl font-semibold">Moji kvizovi</h1>
+        {teacherName && (
+          <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
         )}
-        {success && (
-          <p className="mb-4 border border-green-700 bg-green-50 p-3 text-sm text-green-800">
-            {success}
-          </p>
-        )}
+      </div>
 
-        {loading && <p>Učitavanje...</p>}
+      {error && (
+        <Alert type="error">
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert type="success">
+          {success}
+        </Alert>
+      )}
 
-        {!loading && teacherName && (
-          <>
-            <form
-              onSubmit={createQuiz}
-              className="mb-8 space-y-4 border border-[#b8a28d] bg-[#eadfd2] p-5"
-            >
-              <h2 className="text-xl font-semibold">Napravi novi kviz</h2>
+      {loading && <Loading />}
 
-              {materials.length === 0 ? (
-                <p className="text-sm">
-                  Prvo otpremi materijal na stranici{" "}
-                  <Link href="/materials" className="underline">
-                    Moji materijali
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <>
-                  <label className="block text-sm font-medium">
-                    Materijal
-                    <select
-                      name="material_id"
-                      required
-                      className="mt-1 block w-full border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2"
-                    >
-                      {materials.map((material) => (
-                        <option
-                          key={material.material_id}
-                          value={material.material_id}
-                        >
-                          {material.name}
-                        </option>
-                      ))}
+      {!loading && teacherName && (
+        <>
+          <form
+            onSubmit={createQuiz}
+            className="mb-8 space-y-4 border border-[#b8a28d] bg-[#eadfd2] p-5"
+          >
+            <h2 className="text-xl font-semibold">Napravi novi kviz</h2>
+
+            {materials.length === 0 ? (
+              <p className="text-sm">
+                Prvo otpremi materijal na stranici{" "}
+                <Link href="/materials" className="underline">
+                  Moji materijali
+                </Link>
+                .
+              </p>
+            ) : (
+              <>
+                <FormField label="Materijal">
+                  <select name="material_id" required className={FIELD_CLASS}>
+                    {materials.map((material) => (
+                      <option
+                        key={material.material_id}
+                        value={material.material_id}
+                      >
+                        {material.name}
+                      </option>
+                    ))}
                     </select>
-                  </label>
+                  </FormField>
 
-                  <label className="block text-sm font-medium">
-                    Naziv kviza
-                    <input
-                      name="name"
-                      type="text"
-                      required
+                  <FormField label="Naziv kviza">
+                  <input
+                    name="name"
+                    type="text"
+                    required
                       maxLength={255}
-                      className="mt-1 block w-full border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2"
+                      className={FIELD_CLASS}
                     />
-                  </label>
+                    </FormField>
 
-                  <label className="block text-sm font-medium">
-                    Broj pitanja (1–20)
-                    <input
-                      name="question_count"
-                      type="number"
-                      min={1}
-                      max={20}
-                      defaultValue={5}
+                    <FormField label="Broj pitanja (1–20)">
+                  <input
+                    name="question_count"
+                    type="number"
+                    min={1}
+                    max={20}
+                    defaultValue={5}
                       required
-                      className="mt-1 block w-32 border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2"
+                      className={FIELD_CLASS.replace("w-full", "w-32")}
                     />
-                  </label>
+                    </FormField>
 
-                  <fieldset className="text-sm">
-                    <legend className="mb-2 font-medium">Tipovi pitanja</legend>
-                    <div className="flex flex-wrap gap-4">
-                      {Object.entries(TYPE_LABELS).map(([type, label]) => (
-                        <label key={type} className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedTypes.includes(type)}
-                            onChange={() => toggleType(type)}
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                <fieldset className="text-sm">
+                  <legend className="mb-2 font-medium">Tipovi pitanja</legend>
+                  <div className="flex flex-wrap gap-4">
+                    {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                      <label key={type} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedTypes.includes(type)}
+                          onChange={() => toggleType(type)}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
 
-                  <button
-                    type="submit"
-                    disabled={creating || selectedTypes.length === 0}
-                    className="border border-[#242424] bg-[#242424] px-4 py-2 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:cursor-not-allowed disabled:opacity-60"
+                <Button
+                  type="submit"
+                  disabled={creating || selectedTypes.length === 0}
+                >
+                  {creating ? "Pokretanje..." : "Napravi kviz"}
+                </Button>
+              </>
+            )}
+          </form>
+
+          <section>
+            <h2 className="mb-4 text-xl font-semibold">Kvizovi</h2>
+
+            {quizzes.length === 0 ? (
+              <p>Još nemaš kvizova.</p>
+            ) : (
+              <ul className="space-y-4">
+                {quizzes.map((quiz) => (
+                  <Card
+                    key={quiz.quiz_id}
                   >
-                    {creating ? "Pokretanje..." : "Napravi kviz"}
-                  </button>
-                </>
-              )}
-            </form>
-
-            <section>
-              <h2 className="mb-4 text-xl font-semibold">Kvizovi</h2>
-
-              {quizzes.length === 0 ? (
-                <p>Još nemaš kvizova.</p>
-              ) : (
-                <ul className="space-y-4">
-                  {quizzes.map((quiz) => (
-                    <li
-                      key={quiz.quiz_id}
-                      className="border border-[#b8a28d] bg-[#eadfd2] p-4"
-                    >
-                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                        <div>
-                          <p className="font-semibold">{quiz.name}</p>
-                          <p className="text-sm">
-                            Materijal: {materialName(quiz.material_id)}
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                      <div>
+                        <p className="font-semibold">{quiz.name}</p>
+                        <p className="text-sm">
+                          Materijal: {materialName(quiz.material_id)}
+                        </p>
+                        <p className="text-sm">
+                          Pitanja: {quiz.question_count} · Napravljen:{" "}
+                          {new Date(quiz.created_at).toLocaleString("sr-RS")}
+                        </p>
+                        {quiz.status === "neuspelo" && (
+                          <p className="mt-1 text-sm text-red-800">
+                            Model nije uspeo da napravi pitanja. Pokušaj
+                            ponovo ili obriši kviz.
                           </p>
-                          <p className="text-sm">
-                            Pitanja: {quiz.question_count} · Napravljen:{" "}
-                            {new Date(quiz.created_at).toLocaleString("sr-RS")}
-                          </p>
-                          {quiz.status === "neuspelo" && (
-                            <p className="mt-1 text-sm text-red-800">
-                              Model nije uspeo da napravi pitanja. Pokušaj
-                              ponovo ili obriši kviz.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span
-                            className={`cursor-default select-none px-3 py-1 text-xs font-semibold uppercase tracking-wide ${STATUS_STYLES[quiz.status]}`}
-                          >
-                            {STATUS_LABELS[quiz.status]}
-                          </span>
-
-                          {(quiz.status === "nacrt" ||
-                            quiz.status === "objavljen") && (
-                            <Link
-                              href={`/quizzes/${quiz.quiz_id}`}
-                              className="border border-[#242424] px-4 py-1 text-sm hover:bg-[#d6bfa6]"
-                            >
-                              Pregledaj
-                            </Link>
-                          )}
-
-                          {quiz.status === "neuspelo" &&
-                            retryingId !== quiz.quiz_id && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setError("");
-                                    setSuccess("");
-                                    setRetryingId(quiz.quiz_id);
-                                  }}
-                                  className="border border-[#242424] bg-[#242424] px-4 py-1 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
-                                >
-                                  Pokušaj ponovo
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => deleteFailedQuiz(quiz)}
-                                  disabled={deletingId === quiz.quiz_id}
-                                  className="border border-red-800 px-4 py-1 text-sm text-red-800 hover:bg-red-800 hover:text-white disabled:opacity-60"
-                                >
-                                  {deletingId === quiz.quiz_id
-                                    ? "Brisanje..."
-                                    : "Obriši"}
-                                </button>
-                              </>
-                            )}
-                        </div>
+                        )}
                       </div>
 
-                      {retryingId === quiz.quiz_id && (
-                        <RetryQuizForm<Quiz>
-                          quizId={quiz.quiz_id}
-                          onRetried={(updated) => {
-                            setQuizzes((current) =>
-                              current.map((item) =>
-                                item.quiz_id === updated.quiz_id ? updated : item,
-                              ),
-                            );
-                            setRetryingId(null);
-                            setSuccess(
-                              "Ponovno pravljenje je pokrenuto. Kviz će se pojaviti kao nacrt kad bude spreman.",
-                            );
-                          }}
-                          onCancel={() => setRetryingId(null)}
-                        />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <StatusBadge status={quiz.status} />
+
+                        {(quiz.status === "nacrt" ||
+                          quiz.status === "objavljen") && (
+                          <LinkButton
+                            href={`/quizzes/${quiz.quiz_id}`}
+                            variant="secondary"
+                            size="sm"
+                          >
+                            Pregledaj
+                          </LinkButton>
+                        )}
+
+                        {quiz.status === "neuspelo" &&
+                          retryingId !== quiz.quiz_id && (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setError("");
+                                  setSuccess("");
+                                  setRetryingId(quiz.quiz_id);
+                                }}
+                              >
+                                Pokušaj ponovo
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                onClick={() => deleteFailedQuiz(quiz)}
+                                disabled={deletingId === quiz.quiz_id}
+                              >
+                                {deletingId === quiz.quiz_id
+                                  ? "Brisanje..."
+                                  : "Obriši"}
+                              </Button>
+                            </>
+                          )}
+                      </div>
+                    </div>
+
+                    {retryingId === quiz.quiz_id && (
+                      <RetryQuizForm<Quiz>
+                        quizId={quiz.quiz_id}
+                        onRetried={(updated) => {
+                          setQuizzes((current) =>
+                            current.map((item) =>
+                              item.quiz_id === updated.quiz_id ? updated : item,
+                            ),
+                          );
+                          setRetryingId(null);
+                          setSuccess(
+                            "Ponovno pravljenje je pokrenuto. Kviz će se pojaviti kao nacrt kad bude spreman.",
+                          );
+                        }}
+                        onCancel={() => setRetryingId(null)}
+                      />
+                    )}
+                  </Card>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+      {dialog}
+    </PageLayout>
   );
 }

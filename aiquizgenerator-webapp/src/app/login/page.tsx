@@ -4,6 +4,9 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import AuthInput from "../../components/auth/AuthInput";
 import { API_URL, readError } from "../../lib/api";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import PageLayout from "@/components/ui/PageLayout";
 
 export default function LoginPage() {
   const [error, setError] = useState("");
@@ -53,56 +56,54 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="w-full max-w-md border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <header className="mb-8">
-          <p className="mb-2 text-sm uppercase tracking-[0.12em] text-neutral-500">
-            AI Quiz Generator
-          </p>
-          <h1 className="text-3xl font-semibold">Prijavi se</h1>
-        </header>
-
-        <form className="space-y-5" onSubmit={handleSubmit}>
-          <AuthInput
-            id="email"
-            label="Email adresa"
-            type="email"
-            autoComplete="email"
-          />
-          <AuthInput
-            id="password"
-            label="Lozinka"
-            type="password"
-            autoComplete="current-password"
-          />
-
-          {error && (
-            <p className="text-sm font-medium text-red-700">{error}</p>
-          )}
-
-          {success && (
-            <p className="text-sm font-medium text-green-800">{success}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
-          >
-            {submitting ? "Prijavljivanje..." : "Prijavi se"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-sm text-neutral-600">
-          Nemaš nalog?{" "}
-          <Link
-            href="/register"
-            className="font-medium text-[#242424] underline"
-          >
-            Registruj se
-          </Link>
+    <PageLayout width="sm">
+      <header className="mb-8">
+        <p className="mb-2 text-sm uppercase tracking-[0.12em] text-neutral-500">
+          AI Quiz Generator
         </p>
-      </section>
-    </main>
+        <h1 className="text-3xl font-semibold">Prijavi se</h1>
+      </header>
+
+      <form className="space-y-5" onSubmit={handleSubmit}>
+        <AuthInput
+          id="email"
+          label="Email adresa"
+          type="email"
+          autoComplete="email"
+        />
+        <AuthInput
+          id="password"
+          label="Lozinka"
+          type="password"
+          autoComplete="current-password"
+        />
+
+        {error && (
+          <Alert type="error">{error}</Alert>
+        )}
+
+        {success && (
+          <Alert type="success">{success}</Alert>
+        )}
+
+        <Button
+          size="lg"
+          type="submit"
+          disabled={submitting}
+        >
+          {submitting ? "Prijavljivanje..." : "Prijavi se"}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-sm text-neutral-600">
+        Nemaš nalog?{" "}
+        <Link
+          href="/register"
+          className="font-medium text-[#242424] underline"
+        >
+          Registruj se
+        </Link>
+      </p>
+    </PageLayout>
   );
 }

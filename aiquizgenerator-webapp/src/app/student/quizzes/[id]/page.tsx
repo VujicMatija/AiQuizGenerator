@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import SolveQuiz from "./SolveQuiz";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
 
 export default function SolveQuizPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-          <p className="mx-auto max-w-3xl">Učitavanje kviza...</p>
-        </main>
+        <PageLayout width="md">
+          <Loading text="Učitavanje kviza..." />
+        </PageLayout>
       }
     >
       <SolveQuiz />

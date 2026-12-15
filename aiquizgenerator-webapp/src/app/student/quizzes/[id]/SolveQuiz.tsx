@@ -5,6 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { API_URL, readError } from "../../../../lib/api";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
 
 type StudentQuestion = {
   question_id: number;
@@ -121,107 +126,105 @@ export default function SolveQuiz() {
 
 
   return (
-    <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="mx-auto w-full max-w-3xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <AppHeader
-          active="student"
-          backHref="/student"
-          backLabel="Nazad na kvizove"
-        />
+    <PageLayout width="md">
+      <AppHeader
+        active="student"
+        backHref="/student"
+        backLabel="Nazad na kvizove"
+      />
 
-        {loading && <p>Učitavanje kviza...</p>}
+      {loading && <Loading text="Učitavanje kviza..." />}
 
-        {error && (
-          <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
-            {error}
-          </p>
-        )}
+      {error && (
+        <Alert type="error">
+          {error}
+        </Alert>
+      )}
 
-        {quiz && (
-          <form onSubmit={submit}>
-            <h1 className="mb-6 text-3xl font-semibold">{quiz.name}</h1>
+      {quiz && (
+        <form onSubmit={submit}>
+          <h1 className="mb-6 text-3xl font-semibold">{quiz.name}</h1>
 
-            <ol className="space-y-5">
-              {quiz.questions.map((question) => (
-                <li
-                  key={question.question_id}
-                  className="border border-[#b8a28d] bg-[#eadfd2] p-4"
-                >
-                  <p className="mb-3 font-semibold">
-                    {question.order}. {question.text}
-                  </p>
-
-                  {question.options ? (
-                    <div className="space-y-2">
-                      {question.options.map((option) => (
-                        <label
-                          key={option}
-                          className="flex cursor-pointer items-center gap-2 text-sm"
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${question.question_id}`}
-                            value={option}
-                            checked={answers[question.question_id] === option}
-                            onChange={() =>
-                              setAnswer(question.question_id, option)
-                            }
-                          />
-                          {option}
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      value={answers[question.question_id] ?? ""}
-                      onChange={(event) =>
-                        setAnswer(question.question_id, event.target.value)
-                      }
-                      maxLength={500}
-                      placeholder="Tvoj odgovor"
-                      className="block w-full border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2 text-sm"
-                    />
-                  )}
-                </li>
-              ))}
-            </ol>
-
-            {confirmMissing > 0 && (
-              <div className="mt-6 border border-amber-700 bg-amber-50 p-4 text-sm text-amber-900">
-                <p className="mb-3">
-                  Nisi odgovorio/la na {confirmMissing} pitanja. Neodgovorena
-                  pitanja nose 0 poena.
+          <ol className="space-y-5">
+            {quiz.questions.map((question) => (
+              <Card
+                key={question.question_id}
+              >
+                <p className="mb-3 font-semibold">
+                  {question.order}. {question.text}
                 </p>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void sendAnswers()}
-                    className="border border-amber-800 bg-amber-800 px-4 py-2 text-white"
-                  >
-                    Predaj svejedno
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmMissing(0)}
-                    className="border border-amber-800 px-4 py-2"
-                  >
-                    Vrati se na pitanja
-                  </button>
-                </div>
-              </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="mt-6 w-full border border-[#242424] bg-[#242424] px-4 py-3 text-sm font-medium text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:opacity-60"
-            >
-              {submitting ? "Predaja..." : "Predaj odgovore"}
-            </button>
-          </form>
-        )}
-      </section>
-    </main>
+                {question.options ? (
+                  <div className="space-y-2">
+                    {question.options.map((option) => (
+                      <label
+                        key={option}
+                        className="flex cursor-pointer items-center gap-2 text-sm"
+                      >
+                        <input
+                          type="radio"
+                          name={`q-${question.question_id}`}
+                          value={option}
+                          checked={answers[question.question_id] === option}
+                          onChange={() =>
+                            setAnswer(question.question_id, option)
+                          }
+                        />
+                        {option}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={answers[question.question_id] ?? ""}
+                    onChange={(event) =>
+                      setAnswer(question.question_id, event.target.value)
+                    }
+                    maxLength={500}
+                    placeholder="Tvoj odgovor"
+                    className="block w-full border border-[#b8a28d] bg-[#f4f3ef] px-3 py-2 text-sm"
+                  />
+                )}
+              </Card>
+            ))}
+          </ol>
+
+          {confirmMissing > 0 && (
+            <div className="mt-6 border border-amber-700 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="mb-3">
+                Nisi odgovorio/la na {confirmMissing} pitanja. Neodgovorena
+                pitanja nose 0 poena.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void sendAnswers()}
+                  className="border border-amber-800 bg-amber-800 px-4 py-2 text-white"
+                >
+                  Predaj svejedno
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmMissing(0)}
+                  className="border border-amber-800 px-4 py-2"
+                >
+                  Vrati se na pitanja
+                </button>
+              </div>
+            </div>
+          )}
+
+          <Button
+            size="lg"
+            className="mt-6"
+            type="submit"
+            disabled={submitting}
+          >
+            {submitting ? "Predaja..." : "Predaj odgovore"}
+          </Button>
+        </form>
+      )}
+    </PageLayout>
   );
 }

@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import AppHeader from "../../components/AppHeader";
 import { API_URL } from "../../lib/api";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type User = {
   name: string;
@@ -21,6 +27,7 @@ type Material = {
 
 export default function MaterialsPage() {
   const router = useRouter();
+  const { askConfirm, dialog } = useConfirm();
   const [teacherName, setTeacherName] = useState("");
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,8 +128,9 @@ export default function MaterialsPage() {
   }
 
   async function deleteMaterial(material: Material) {
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Da li sigurno želiš da obrišeš materijal „${material.name}“?`,
+      { confirmLabel: "Obriši" },
     );
 
     if (!confirmed) {
@@ -163,98 +171,94 @@ export default function MaterialsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <AppHeader active="materials" />
+    <PageLayout>
+      <AppHeader active="materials" />
 
-        <div className="mb-6">
-          <h1 className="text-3xl font-semibold">Moji materijali</h1>
-          {teacherName && (
-            <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
-          )}
-        </div>
-
-        {error && (
-          <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
-            {error}
-          </p>
+      <div className="mb-6">
+        <h1 className="text-3xl font-semibold">Moji materijali</h1>
+        {teacherName && (
+          <p className="mt-2 text-sm">Nastavnik: {teacherName}</p>
         )}
+      </div>
 
-        {success && (
-          <p className="mb-4 border border-green-700 bg-green-50 p-3 text-sm text-green-800">
-            {success}
-          </p>
-        )}
+      {error && (
+        <Alert type="error">
+          {error}
+        </Alert>
+      )}
 
-        {loading && <p>Učitavanje materijala...</p>}
+      {success && (
+        <Alert type="success">
+          {success}
+        </Alert>
+      )}
 
-        {!loading && teacherName && (
-          <>
-            <form
-              onSubmit={uploadMaterial}
-              className="mb-8 space-y-4 border border-[#b8a28d] bg-[#eadfd2] p-5"
+      {loading && <Loading text="Učitavanje materijala..." />}
+
+      {!loading && teacherName && (
+        <>
+          <form
+            onSubmit={uploadMaterial}
+            className="mb-8 space-y-4 border border-[#b8a28d] bg-[#eadfd2] p-5"
+          >
+            <h2 className="text-xl font-semibold">Dodaj materijal</h2>
+            <p className="text-sm">
+              Podržani formati su PDF i Markdown. Maksimalna veličina je 10 MB.
+            </p>
+
+            <input
+              type="file"
+              name="file"
+              accept=".pdf,.md"
+              required
+              className="block w-full cursor-pointer border border-[#b8a28d] bg-[#f4f3ef] text-sm text-[#242424] file:mr-4 file:cursor-pointer file:border-0 file:bg-[#242424] file:px-5 file:py-3 file:text-sm file:font-medium file:text-white hover:file:bg-[#4a4038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242424]"
+            />
+
+            <Button
+              type="submit"
+              disabled={uploading}
             >
-              <h2 className="text-xl font-semibold">Dodaj materijal</h2>
-              <p className="text-sm">
-                Podržani formati su PDF i Markdown. Maksimalna veličina je 10 MB.
-              </p>
+              {uploading ? "Otpremanje i obrada..." : "Otpremi materijal"}
+            </Button>
+          </form>
 
-              <input
-                type="file"
-                name="file"
-                accept=".pdf,.md"
-                required
-                className="block w-full cursor-pointer border border-[#b8a28d] bg-[#f4f3ef] text-sm text-[#242424] file:mr-4 file:cursor-pointer file:border-0 file:bg-[#242424] file:px-5 file:py-3 file:text-sm file:font-medium file:text-white hover:file:bg-[#4a4038] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242424]"
-              />
+          <section>
+            <h2 className="mb-4 text-xl font-semibold">Sačuvani materijali</h2>
 
-              <button
-                type="submit"
-                disabled={uploading}
-                className="border border-[#242424] bg-[#242424] px-4 py-2 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {uploading ? "Otpremanje i obrada..." : "Otpremi materijal"}
-              </button>
-            </form>
+            {materials.length === 0 ? (
+              <p>Još nemaš materijala.</p>
+            ) : (
+              <ul className="space-y-4">
+                {materials.map((material) => (
+                  <Card
+                    key={material.material_id} row className="sm:gap-4"
+                  >
+                    <div>
+                      <p className="font-semibold">{material.name}</p>
+                      <p className="text-sm">Tip: {material.type}</p>
+                      <p className="text-sm">
+                        Otpremljen:{" "}
+                        {new Date(material.uploaded_at).toLocaleString("sr-RS")}
+                      </p>
+                    </div>
 
-            <section>
-              <h2 className="mb-4 text-xl font-semibold">Sačuvani materijali</h2>
-
-              {materials.length === 0 ? (
-                <p>Još nemaš materijala.</p>
-              ) : (
-                <ul className="space-y-4">
-                  {materials.map((material) => (
-                    <li
-                      key={material.material_id}
-                      className="flex flex-col justify-between gap-4 border border-[#b8a28d] bg-[#eadfd2] p-4 sm:flex-row sm:items-center"
+                    <Button
+                      variant="danger"
+                      onClick={() => deleteMaterial(material)}
+                      disabled={deletingId === material.material_id}
                     >
-                      <div>
-                        <p className="font-semibold">{material.name}</p>
-                        <p className="text-sm">Tip: {material.type}</p>
-                        <p className="text-sm">
-                          Otpremljen:{" "}
-                          {new Date(material.uploaded_at).toLocaleString("sr-RS")}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => deleteMaterial(material)}
-                        disabled={deletingId === material.material_id}
-                        className="border border-red-800 px-4 py-2 text-sm text-red-800 hover:bg-red-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {deletingId === material.material_id
-                          ? "Brisanje..."
-                          : "Obriši"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+                      {deletingId === material.material_id
+                        ? "Brisanje..."
+                        : "Obriši"}
+                    </Button>
+                  </Card>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+      {dialog}
+    </PageLayout>
   );
 }

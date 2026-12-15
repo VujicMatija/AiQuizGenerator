@@ -12,6 +12,13 @@ import type {
 import { API_URL, readError } from "../../../lib/api";
 import AppHeader from "../../../components/AppHeader";
 import QuizStats from "../../../components/quiz/QuizStats";
+import Alert from "@/components/ui/Alert";
+import Button from "@/components/ui/Button";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Card from "@/components/ui/Card";
+import Loading from "@/components/ui/Loading";
+import PageLayout from "@/components/ui/PageLayout";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 
 type Question = {
@@ -32,15 +39,9 @@ type QuizDetail = {
   questions: Question[];
 };
 
-const STATUS_LABELS: Record<QuizDetail["status"], string> = {
-  u_izradi: "U izradi",
-  nacrt: "Nacrt",
-  objavljen: "Objavljen",
-  neuspelo: "Neuspelo",
-};
-
 export default function QuizDetail() {
   const router = useRouter();
+  const { askConfirm, dialog } = useConfirm();
   const params = useParams<{ id: string }>();
   const quizId = params.id;
 
@@ -146,8 +147,12 @@ export default function QuizDetail() {
     }
   }
 
-  function deleteQuestion(question: Question) {
-    if (!window.confirm(`Obrisati pitanje ${question.order}?`)) {
+  async function deleteQuestion(question: Question) {
+    if (
+      !(await askConfirm(`Obrisati pitanje ${question.order}?`, {
+        confirmLabel: "Obriši",
+      }))
+    ) {
       return;
     }
     void runAction(
@@ -164,11 +169,12 @@ export default function QuizDetail() {
     );
   }
 
-  function publishQuiz() {
+  async function publishQuiz() {
     if (
-      !window.confirm(
+      !(await askConfirm(
         "Posle objavljivanja studenti vide kviz i pitanja se više ne mogu menjati. Nastaviti?",
-      )
+        { confirmLabel: "Objavi", danger: false },
+      ))
     ) {
       return;
     }
@@ -187,8 +193,12 @@ export default function QuizDetail() {
     );
   }
 
-  function deleteQuiz() {
-    if (!window.confirm("Obrisati ceo kviz? Ova radnja se ne može poništiti.")) {
+  async function deleteQuiz() {
+    if (
+      !(await askConfirm("Obrisati ceo kviz? Ova radnja se ne može poništiti.", {
+        confirmLabel: "Obriši",
+      }))
+    ) {
       return;
     }
     void runAction(
@@ -205,172 +215,166 @@ export default function QuizDetail() {
   const isDraft = quiz?.status === "nacrt";
 
   return (
-    <main className="min-h-screen bg-[#f4f3ef] px-4 py-10 text-[#242424]">
-      <section className="mx-auto w-full max-w-4xl border border-[#d8d6d0] bg-[#d6bfa6] p-8 sm:p-10">
-        <AppHeader
-          active="quizzes"
-          backHref="/quizzes"
-          backLabel="Nazad na kvizove"
-        />
+    <PageLayout>
+      <AppHeader
+        active="quizzes"
+        backHref="/quizzes"
+        backLabel="Nazad na kvizove"
+      />
 
-        {loading && <p>Učitavanje kviza...</p>}
+      {loading && <Loading text="Učitavanje kviza..." />}
 
-        {error && (
-          <p className="mb-4 border border-red-700 bg-red-50 p-3 text-sm text-red-800">
-            {error}
-          </p>
-        )}
-        {success && (
-          <p className="mb-4 border border-green-700 bg-green-50 p-3 text-sm text-green-800">
-            {success}
-          </p>
-        )}
+      {error && (
+        <Alert type="error">
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert type="success">
+          {success}
+        </Alert>
+      )}
 
-        {quiz && (
-          <>
-            <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-semibold">{quiz.name}</h1>
-                <p className="mt-2 text-sm">
-                  Status: <strong>{STATUS_LABELS[quiz.status]}</strong> ·
-                  Pitanja: {quiz.questions.length}
-                </p>
+      {quiz && (
+        <>
+          <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-semibold">{quiz.name}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                <StatusBadge status={quiz.status} />
+                <span>Pitanja: {quiz.questions.length}</span>
               </div>
+            </div>
 
-              <div className="flex gap-3">
-                {isDraft && (
-                  <button
-                    type="button"
-                    onClick={publishQuiz}
-                    disabled={busy || quiz.questions.length === 0}
-                    className="border border-green-800 bg-green-800 px-4 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-60"
-                  >
-                    Objavi kviz
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={deleteQuiz}
-                  disabled={busy}
-                  className="border border-red-800 px-4 py-2 text-sm text-red-800 hover:bg-red-800 hover:text-white disabled:opacity-60"
+            <div className="flex gap-3">
+              {isDraft && (
+                <Button
+                  variant="success"
+                  onClick={publishQuiz}
+                  disabled={busy || quiz.questions.length === 0}
                 >
-                  Obriši kviz
-                </button>
-              </div>
-            </header>
+                  Objavi kviz
+                </Button>
+              )}
+              <Button
+                variant="danger"
+                onClick={deleteQuiz}
+                disabled={busy}
+              >
+                Obriši kviz
+              </Button>
+            </div>
+          </header>
 
-            {!isDraft && (
-              <p className="mb-6 text-sm">
-                Kviz nije u statusu nacrta, pa se pitanja ne mogu menjati.
-              </p>
-            )}
+          {!isDraft && (
+            <p className="mb-6 text-sm">
+              Kviz nije u statusu nacrta, pa se pitanja ne mogu menjati.
+            </p>
+          )}
 
-            
-            {quiz.status === "objavljen" && <QuizStats quizId={quizId} />}
+          
+          {quiz.status === "objavljen" && <QuizStats quizId={quizId} />}
 
-            <ol className="space-y-4">
-              {quiz.questions.map((question) => (
-                <li
-                  key={question.question_id}
-                  className="border border-[#b8a28d] bg-[#eadfd2] p-4"
-                >
-                  {editingId === question.question_id ? (
-                    <QuestionEditor
-                      initial={question}
-                      submitLabel="Sačuvaj izmene"
-                      onSave={(data) => saveQuestion(question.question_id, data)}
-                      onCancel={() => setEditingId(null)}
-                    />
-                  ) : (
-                    <>
-                      <p className="mb-1 text-xs uppercase tracking-wide text-neutral-600">
-                        {question.order}. {TYPE_LABELS[question.type]}
-                      </p>
-                      <p className="mb-3 font-semibold">{question.text}</p>
-
-                      {question.options ? (
-                        <ul className="mb-3 space-y-1 text-sm">
-                          {question.options.map((option) => (
-                            <li
-                              key={option}
-                              className={
-                                option === question.correct_answer
-                                  ? "font-semibold text-green-800"
-                                  : ""
-                              }
-                            >
-                              {option === question.correct_answer ? "✓ " : "• "}
-                              {option}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="mb-3 text-sm font-semibold text-green-800">
-                          Tačan odgovor: {question.correct_answer}
-                        </p>
-                      )}
-
-                      {question.explanation && (
-                        <p className="mb-3 text-sm italic">
-                          Objašnjenje: {question.explanation}
-                        </p>
-                      )}
-
-                      {isDraft && editingId === null && (
-                        <div className="flex gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSuccess("");
-                              setEditingId(question.question_id);
-                            }}
-                            className="border border-[#242424] px-3 py-1 text-sm hover:bg-[#d6bfa6]"
-                          >
-                            Izmeni
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteQuestion(question)}
-                            disabled={busy}
-                            className="border border-red-800 px-3 py-1 text-sm text-red-800 hover:bg-red-800 hover:text-white disabled:opacity-60"
-                          >
-                            Obriši
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </li>
-              ))}
-            </ol>
-
-            {isDraft && (
-              <div className="mt-6">
-                {editingId === "new" ? (
+          <ol className="space-y-4">
+            {quiz.questions.map((question) => (
+              <Card
+                key={question.question_id}
+              >
+                {editingId === question.question_id ? (
                   <QuestionEditor
-                    submitLabel="Dodaj pitanje"
-                    onSave={addQuestion}
+                    initial={question}
+                    submitLabel="Sačuvaj izmene"
+                    onSave={(data) => saveQuestion(question.question_id, data)}
                     onCancel={() => setEditingId(null)}
                   />
                 ) : (
-                  editingId === null && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSuccess("");
-                        setEditingId("new");
-                      }}
-                      className="border border-[#242424] bg-[#242424] px-4 py-2 text-sm text-white hover:bg-[#d6bfa6] hover:text-[#242424]"
-                    >
-                      + Dodaj svoje pitanje
-                    </button>
-                  )
+                  <>
+                    <p className="mb-1 text-xs uppercase tracking-wide text-neutral-600">
+                      {question.order}. {TYPE_LABELS[question.type]}
+                    </p>
+                    <p className="mb-3 font-semibold">{question.text}</p>
+
+                    {question.options ? (
+                      <ul className="mb-3 space-y-1 text-sm">
+                        {question.options.map((option) => (
+                          <li
+                            key={option}
+                            className={
+                              option === question.correct_answer
+                                ? "font-semibold text-green-800"
+                                : ""
+                            }
+                          >
+                            {option === question.correct_answer ? "✓ " : "• "}
+                            {option}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mb-3 text-sm font-semibold text-green-800">
+                        Tačan odgovor: {question.correct_answer}
+                      </p>
+                    )}
+
+                    {question.explanation && (
+                      <p className="mb-3 text-sm italic">
+                        Objašnjenje: {question.explanation}
+                      </p>
+                    )}
+
+                    {isDraft && editingId === null && (
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSuccess("");
+                            setEditingId(question.question_id);
+                          }}
+                          className="border border-[#242424] px-3 py-1 text-sm hover:bg-[#d6bfa6]"
+                        >
+                          Izmeni
+                        </button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => deleteQuestion(question)}
+                          disabled={busy}
+                        >
+                          Obriši
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
-              </div>
-            )}
-          </>
-        )}
-      </section>
-    </main>
+              </Card>
+            ))}
+          </ol>
+
+          {isDraft && (
+            <div className="mt-6">
+              {editingId === "new" ? (
+                <QuestionEditor
+                  submitLabel="Dodaj pitanje"
+                  onSave={addQuestion}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                editingId === null && (
+                  <Button
+                    onClick={() => {
+                      setSuccess("");
+                      setEditingId("new");
+                    }}
+                  >
+                    + Dodaj svoje pitanje
+                  </Button>
+                )
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {dialog}
+    </PageLayout>
   );
 }
