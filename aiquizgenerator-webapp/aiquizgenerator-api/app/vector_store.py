@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -6,7 +7,8 @@ from urllib.request import Request, urlopen
 import chromadb
 
 
-OLLAMA_EMBED_URL = "http://localhost:11434/api/embed"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_EMBED_URL = f"{OLLAMA_URL}/api/embed"
 EMBEDDING_MODEL = "bge-m3"
 CHROMA_PATH = Path(__file__).resolve().parents[1] / "chroma_data"
 COLLECTION_NAME = "material_chunks"

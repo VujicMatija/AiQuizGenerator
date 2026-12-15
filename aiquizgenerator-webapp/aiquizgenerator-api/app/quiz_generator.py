@@ -1,4 +1,5 @@
 import json
+import os
 from typing import Literal
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -8,8 +9,9 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from app.vector_store import get_material_chunks
 
 
-OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
-GENERATION_MODEL = "qwen2.5:7b"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_CHAT_URL = f"{OLLAMA_URL}/api/chat"
+GENERATION_MODEL = os.getenv("GENERATION_MODEL", "qwen2.5:7b")
 MAX_CHUNKS = 8
 MAX_ATTEMPTS = 2
 MAX_QUESTIONS = 20
