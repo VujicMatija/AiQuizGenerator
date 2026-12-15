@@ -4,11 +4,16 @@ from sqlalchemy import ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-
+from sqlalchemy import CheckConstraint, ForeignKey, Integer, JSON, String, Text
 
 class Pitanje(Base):
     __tablename__ = "pitanje"
-
+    __table_args__ = (
+        CheckConstraint(
+            "tip IN ('visestruki_izbor', 'tacno_netacno', 'kratak_odgovor')",
+            name="ck_pitanje_tip",
+        ),
+    )
     pitanje_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kviz_id: Mapped[int] = mapped_column(
         ForeignKey("kviz.kviz_id"),

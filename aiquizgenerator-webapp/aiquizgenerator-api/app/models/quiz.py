@@ -4,10 +4,16 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, func
 
 class Kviz(Base):
     __tablename__ = "kviz"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('u_izradi', 'nacrt', 'objavljen', 'neuspelo')",
+            name="ck_kviz_status",
+        ),
+    )
 
     kviz_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     korisnik_id: Mapped[int] = mapped_column(
